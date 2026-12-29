@@ -238,7 +238,7 @@ def to_ms(values: list, unit: str) -> list:
         for t in row[:n]:
             if unit == "ms" and isinstance(t, (int, float)):
                 times.append(t)
-            elif unit != "ms" and isinstance(t, str) and t.isdigit():
+            elif unit != "ms" and isinstance(t, str) and re.fullmatch(r"-?[0-9]{1,20}", t):
                 times.append(int(t))
             else:
                 raise invalid(f"times in {unit} are {'integers' if unit == 'ms' else 'strings of digits'}.")

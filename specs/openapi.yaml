@@ -881,6 +881,7 @@ components:
       default: ms
       description: |
         The unit of every time in the request and the answer, since the Unix epoch, UTC.
+        A time before 1970 is negative.
         In JSON, `us` and `ns` times are strings of digits; `ms` times are integers.
 
     ExtendRequest:
