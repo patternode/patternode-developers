@@ -12,6 +12,7 @@ only against the mock, or when PATTERNODE_ADMIN_KEY and PATTERNODE_BUCKET_URL ar
 
 from __future__ import annotations
 
+import functools
 import hashlib
 import json
 import os
@@ -81,6 +82,11 @@ class Contract(unittest.TestCase):
     def setUp(self):
         self.pn = Patternode(LIVE, BASE, max_retries=2)
         self.series = f"contract/{self.id().rsplit('.', 1)[-1]}/{time.time_ns()}"
+
+    @functools.cached_property
+    def profile(self) -> str:
+        """The profile version this deployment serves now, as it names it, to pin in a test."""
+        return self.pn.post("/v1/segmentations", {"series": self.series, "bars": BARS[:4]})["profile_version"]
 
     def assertSchema(self, value, schema):
         self.assertEqual(errors(value, schema), [])
@@ -158,7 +164,7 @@ class Contract(unittest.TestCase):
         self.assertEqual(r["depth"], max(s["height"] for s in r["segments"]))
 
     def test_the_same_bars_and_version_give_the_same_segments(self):
-        body = {"series": self.series, "profile": "standard@2026-11", "bars": BARS}
+        body = {"series": self.series, "profile": self.profile, "bars": BARS}
         self.assertEqual(self.pn.post("/v1/segmentations", body)["segments"],
                          self.pn.post("/v1/segmentations", body)["segments"])
 
@@ -170,17 +176,28 @@ class Contract(unittest.TestCase):
         self.assertIn(str(t), opens)
         self.assertTrue(all(isinstance(s["open_time"], str) for s in r["segments"]))
 
+    def test_times_before_1970_are_negative(self):
+        day = 86_400_000
+        for unit, scale in (("ms", 1), ("us", 1_000)):
+            wire = (lambda t: t) if unit == "ms" else str
+            bars = [[wire((i - 6) * day * scale), wire(((i - 6) * day + day - 1) * scale), 1, 2, 1, 2] for i in range(12)]
+            r = self.pn.post("/v1/segmentations", {"series": self.series, "time_unit": unit, "bars": bars})
+            self.assertIn(wire(-6 * day * scale), {s["open_time"] for s in r["segments"]})
+            for s in r["segments"]:
+                self.assertSchema(s, SEGMENT)
+                self.assertEqual(s["id"], f"h{s['height']}@{s['open_time']}")
+
     # Forming series: the edge ---------------------------------------------------------
 
     def extend(self, bars, edge=None, series=None, **extra):
-        body = {"series": series or self.series, "profile": "standard@2026-11", "bars": bars, **extra}
+        body = {"series": series or self.series, "profile": self.profile, "bars": bars, **extra}
         if edge:
             body["edge"] = edge
         return self.pn.post("/v1/segmentations/extend", body)
 
     def test_extending_in_pieces_equals_segmenting_the_whole(self):
         whole = {s["id"]: s for s in self.pn.post("/v1/segmentations", {
-            "series": self.series, "profile": "standard@2026-11", "bars": BARS})["segments"]}
+            "series": self.series, "profile": self.profile, "bars": BARS})["segments"]}
         for size in (1, 5, 17):
             edge, final, last = None, {}, None
             for i in range(0, len(BARS), size):
@@ -194,11 +211,11 @@ class Contract(unittest.TestCase):
             self.assertEqual({**final, **{s["id"]: s for s in last["right_edge"]}}, whole, f"pieces of {size}")
 
     def test_a_finished_series_can_carry_on_from_its_edge(self):
-        head = self.pn.post("/v1/segmentations", {"series": self.series, "profile": "standard@2026-11",
+        head = self.pn.post("/v1/segmentations", {"series": self.series, "profile": self.profile,
                                                   "bars": BARS[:30], "return_edge": True})
         self.assertTrue(head["edge"].startswith("pne1."))
         tail = self.extend(BARS[30:], head["edge"])
-        whole = self.pn.post("/v1/segmentations", {"series": self.series, "profile": "standard@2026-11", "bars": BARS})
+        whole = self.pn.post("/v1/segmentations", {"series": self.series, "profile": self.profile, "bars": BARS})
         closed_ids = {s["id"] for s in head["segments"] if not s["provisional"]} | {s["id"] for s in tail["closed"]}
         right_ids = {s["id"] for s in tail["right_edge"]}
         self.assertEqual(closed_ids | right_ids, {s["id"] for s in whole["segments"]})
@@ -241,7 +258,7 @@ class Contract(unittest.TestCase):
         urllib.request.urlopen(urllib.request.Request(f"{BUCKET}/in/{key}.jsonl", method="PUT",
                                                       data="\n".join(json.dumps(b) for b in BARS).encode())).read()
         job = self.pn.post("/v1/segmentations/jobs", {
-            "series": self.series, "kind": "bars", "format": "jsonl", "profile": "standard@2026-11",
+            "series": self.series, "kind": "bars", "format": "jsonl", "profile": self.profile,
             "source_url": f"{BUCKET}/in/{key}.jsonl", "result_url": f"{BUCKET}/out/{key}.json"})
         self.assertIn(job["status"], ("queued", "running"))
         for _ in range(120):
@@ -253,7 +270,7 @@ class Contract(unittest.TestCase):
         self.assertTrue(job["result_written"])
         self.assertNotIn("result_url", job, "the job record holds no link to a result Patternode keeps")
         result = json.loads(urllib.request.urlopen(f"{BUCKET}/out/{key}.json").read())
-        whole = self.pn.post("/v1/segmentations", {"series": self.series, "profile": "standard@2026-11", "bars": BARS})
+        whole = self.pn.post("/v1/segmentations", {"series": self.series, "profile": self.profile, "bars": BARS})
         self.assertEqual(result["segments"], whole["segments"])
 
     # Keys ------------------------------------------------------------------------------

@@ -45,7 +45,7 @@ The same edge with the same bars always gives the same answer, so a retry can ne
 
 ## Time
 
-Times are integers since the Unix epoch, UTC, in the unit you choose per request with `time_unit`: `ms` (the default), `us` or `ns`. In JSON, `us` and `ns` times are sent and returned as strings, because JSON numbers lose precision past 2^53; on gRPC and in Parquet and Arrow they are 64-bit integers. Segments are returned in the unit you sent. Patternode does not move your times: there is no rounding, clock adjustment or time zone.
+Times are integers since the Unix epoch, UTC, in the unit you choose per request with `time_unit`: `ms` (the default), `us` or `ns`. A time before 1970 is negative. In JSON, `us` and `ns` times are sent and returned as strings, because JSON numbers lose precision past 2^53; on gRPC and in Parquet and Arrow they are 64-bit integers. Segments are returned in the unit you sent. Patternode does not move your times: there is no rounding, clock adjustment or time zone.
 
 Patternode's own timestamps (`created_at`, event times, audit logs) come from clocks synchronised to UTC within 100 microseconds, and carry microseconds.
 
