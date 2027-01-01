@@ -36,6 +36,7 @@ from urllib.parse import urlparse
 KEY = re.compile(r"^pnk_(live|test|admin)_[0-9A-Za-z]{36}$")
 FAN = 4  # FAKE: children per parent
 PROFILE_VERSION = "2026-11"
+MAX_EDGE = 65_536  # the contract's limit on an edge
 SEAL_KEY = b"patternode-mock-edge-key"  # the mock's own; the service's is per account and secret
 PRESETS = {
     "full": ["segment:run", "segment:read"],
@@ -205,7 +206,10 @@ def seal(account: str, series: str, version: str, tree: Tree) -> str:
     payload = b64(json.dumps({"v": 1, "a": account, "s": series, "p": version, "t": tree.state()},
                              separators=(",", ":")).encode())
     mac = b64(hmac.new(SEAL_KEY, f"pne1.{payload}.mock".encode(), hashlib.sha256).digest())
-    return f"pne1.{payload}.mock.{mac}"
+    edge = f"pne1.{payload}.mock.{mac}"
+    if len(edge) > MAX_EDGE:
+        raise invalid("This series' edge would be too long. Send it as a finished series.", "edge_too_long")
+    return edge
 
 
 def unseal(edge: str, account: str, series: str, version: str | None) -> tuple[Tree, str]:

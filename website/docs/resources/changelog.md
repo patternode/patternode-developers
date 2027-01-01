@@ -8,6 +8,7 @@ description: Changes to the API, the events, the profiles and this site.
 
 ## Unreleased
 
+- Error `edge_too_long`: a forming series whose edge would pass 65,536 characters, refused and not charged.
 - Service status: the status page's API with no key (`specs/status.yaml`, Statuspage format, with `not_in_service` for Delve until it opens), your account's view `GET /v1/status`, and `status.*` events on your webhook endpoint. All planned; the mock serves them.
 - Error `storage_unreachable`: a job failed, uncharged, because Patternode could not read its `source_url` or write its `result_url`.
 
