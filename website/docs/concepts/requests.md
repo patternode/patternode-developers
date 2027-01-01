@@ -45,6 +45,7 @@ Branch on `error.details.error_code`; the message is for people and may change.
 | 403 | `permission_error` | `missing_scope`, `test_key_demo_only`, `terms_not_accepted` | Use the right key |
 | 404 | `not_found_error` | `not_found` | |
 | 400 | `invalid_request_error` | `edge_invalid` | The edge was changed or is not Patternode's: use the one you stored |
+| 400 | `invalid_request_error` | `edge_too_long` | Too many segments are still open for an edge to hold. Send the series as a finished one, without `return_edge` |
 | 409 | `conflict_error` | `out_of_order`, `edge_mismatch` | A bar before the edge's last close, or an edge from another series or profile version. Nothing was applied |
 | 422 | `invalid_request_error` | `idempotency_conflict` | A new operation needs a new key |
 | 429 | `rate_limit_error` | `rate_limited`, `enforced_spend_limit_reached`, `customer_spend_limit_reached` | Wait for `retry-after`. Spend limits do not clear by waiting: raise the limit |

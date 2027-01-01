@@ -71,7 +71,8 @@
                 "internal",
                 "invalid_content_sha256",
                 "edge_mismatch",
-                "edge_invalid"
+                "edge_invalid",
+                "edge_too_long"
               ]
             },
             "problems": {

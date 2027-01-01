@@ -909,6 +909,10 @@ components:
         account, the series name and the profile version. Opaque: store it as you got it and
         send it back unchanged. Omit it to start a series.
 
+        It holds only what is still open, so it does not grow with the series' length. A series
+        with so many open segments that its edge would pass the limit is refused with 400
+        `edge_too_long`, uncharged; send it as a finished series, without `return_edge`.
+
     Extension:
       type: object
       required: [object, series, profile_version, bars, closed, right_edge, edge, edge_last_close_time]
